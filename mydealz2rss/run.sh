@@ -2,7 +2,7 @@
 # shellcheck shell=bash
 
 echo "--- VERSIONS ---"
-echo "App version: 0.0.12"
+echo "App version: 0.0.13"
 echo "--- mydealz2rss ---"
 
 python3 -u /usr/src/app/mydealz.py

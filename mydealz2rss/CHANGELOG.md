@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.13
+
+### Changes
+
+- quick AI fix to support new mydealz source code structure
+- again fixing ruff validation errors
+
 ## 0.0.12
 
 ### Changes
