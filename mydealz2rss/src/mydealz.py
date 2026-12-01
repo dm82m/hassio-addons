@@ -1,6 +1,6 @@
 import json
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import requests
 from bs4 import BeautifulSoup
@@ -19,58 +19,38 @@ def fetch_deals(url):
 
     soup = BeautifulSoup(response.content, "html.parser")
     deals = []
+    category_by_type = {"Deal": "deals", "Voucher": "gutscheine"}
 
     for article in soup.select("article.cept-thread-item"):
-        title_elem = article.select_one("a.cept-tt.thread-link")
-        if not title_elem:
+        data_elem = article.select_one("[data-vue3]")
+        if not data_elem:
             continue
-        title = title_elem.get("title", "").strip()
-        link = title_elem["href"]
 
-        desc_elem = article.select_one(
-            ".overflow--wrap-break.width--all-12.size--all-s.space--t-2.color--text-TranslucentSecondary.hide--toW3"
+        try:
+            vue_data = json.loads(data_elem.get("data-vue3", ""))
+            thread = vue_data["props"]["thread"]
+        except (json.JSONDecodeError, KeyError, TypeError) as e:
+            print(f"Thread data parsing error: {e}")
+            continue
+
+        title = str(thread.get("title") or "").strip()
+        thread_id = str(thread.get("threadId") or "").strip()
+        title_slug = str(thread.get("titleSlug") or "").strip()
+        category = category_by_type.get(thread.get("type"))
+        if not title or not thread_id or not title_slug or not category:
+            continue
+
+        price = thread.get("price")
+        price = price if price is not None else "k.A."
+        old_price = thread.get("nextBestPrice")
+        old_price = old_price if old_price is not None else "k.A."
+        temperature_value = thread.get("temperature")
+        temperature = (
+            round(temperature_value)
+            if isinstance(temperature_value, (int, float))
+            else "k.A."
         )
-        description = desc_elem.get_text(strip=True) if desc_elem else ""
-
-        temperature = "k.A."
-        price = "k.A."
-        old_price = "k.A."
         percentage = "k.A."
-        merchant = "k.A."
-        image_url = ""
-        summary = ""
-
-        vue_data_elem = article.select_one("[data-vue3]")
-        if vue_data_elem:
-            vue_data_raw = vue_data_elem.get("data-vue3", "")
-            try:
-                vue_data = json.loads(vue_data_raw)
-                thread = vue_data["props"]["thread"]
-
-                price = thread.get("price", "k.A.")
-                old_price = thread.get("nextBestPrice", "k.A.")
-                temperature = round(thread.get("temperature", "k.A."))
-
-                main_image = thread.get("mainImage")
-                if main_image:
-                    image_path = main_image.get("path", "")
-                    image_name = main_image.get("name", "")
-                    image_ext = main_image.get("ext", "")
-                    image_url = f"https://static.mydealz.de/{image_path}/{image_name}.{image_ext}"
-
-                merchant_data = thread.get("merchant")
-                merchant = (
-                    merchant_data.get("merchantName", "k.A.")
-                    if merchant_data
-                    else "k.A."
-                )
-
-                user_data = thread.get("user")
-                user = user_data.get("username", "k.A.") if user_data else "k.A."
-
-            except json.JSONDecodeError:
-                print("Fehler beim Parsen von data-vue3")
-
         if price != "k.A." and old_price != "k.A.":
             try:
                 price_val = float(str(price).replace(",", "."))
@@ -82,22 +62,36 @@ def fetch_deals(url):
             except (ValueError, TypeError):
                 pass
 
-        if image_url:
-            summary = f'<img src="{image_url}" width="300"><br>'
+        main_image = thread.get("mainImage") or {}
+        image_url = ""
+        if main_image.get("path") and main_image.get("name"):
+            image_url = (
+                f"https://static.mydealz.de/{main_image['path']}/"
+                f"{main_image['name']}.{main_image.get('ext', '')}"
+            )
+
+        merchant_data = thread.get("merchant") or {}
+        merchant = merchant_data.get("merchantName", "k.A.")
+        user_data = thread.get("user") or {}
+        user = user_data.get("username", "k.A.")
+        description = thread.get("listCardDescription") or ""
+        summary = f'<img src="{image_url}" width="300"><br>' if image_url else ""
         summary += (
             f"<strong>Temperatur:</strong> {temperature}°<br>"
-            f"<strong>Preis:</strong> {price}€ | <s>{old_price}€</s> | -{percentage}%<br>"
-            f"<strong>Händler:</strong> {merchant} | <strong>Autor:</strong> {user}<br><br>"
+            f"<strong>Preis:</strong> {price}€ | "
+            f"<s>{old_price}€</s> | -{percentage}%<br>"
+            f"<strong>Händler:</strong> {merchant} | "
+            f"<strong>Autor:</strong> {user}<br><br>"
             f"<strong>Beschreibung:</strong> {description}<br>"
         )
 
         deals.append(
             {
                 "title": title,
-                "link": link,
+                "link": f"https://www.mydealz.de/{category}/{title_slug}-{thread_id}",
                 "summary": summary,
                 "image": image_url,
-                "pubDate": datetime.now(timezone.UTC),
+                "pubDate": datetime.fromtimestamp(thread.get("publishedAt", 0), UTC),
             }
         )
 
@@ -133,7 +127,8 @@ if __name__ == "__main__":
             if deals_main:
                 generate_rss(deals_main)
                 print(
-                    f"Fetched {len(deals_main)} deals. RSS feed generated. Now sleeping for 10 minutes ..."
+                    f"Fetched {len(deals_main)} deals. RSS feed generated. "
+                    "Now sleeping for 10 minutes ..."
                 )
             else:
                 print("No deals fetched this run. Will retry after sleep.")
