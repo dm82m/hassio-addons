@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.14
+
+### Changes
+
+- another day another website change on mydealz
+
 ## 0.0.13
 
 ### Changes
