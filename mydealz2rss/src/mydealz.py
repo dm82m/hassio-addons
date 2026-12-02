@@ -21,16 +21,15 @@ def fetch_deals(url):
     deals = []
     category_by_type = {"Deal": "deals", "Voucher": "gutscheine"}
 
-    for article in soup.select("article.cept-thread-item"):
-        data_elem = article.select_one("[data-vue3]")
-        if not data_elem:
-            continue
-
+    for data_elem in soup.select("[data-vue3]"):
         try:
             vue_data = json.loads(data_elem.get("data-vue3", ""))
-            thread = vue_data["props"]["thread"]
-        except (json.JSONDecodeError, KeyError, TypeError) as e:
+        except json.JSONDecodeError as e:
             print(f"Thread data parsing error: {e}")
+            continue
+        props = vue_data.get("props") if isinstance(vue_data, dict) else None
+        thread = props.get("thread") if isinstance(props, dict) else None
+        if not isinstance(thread, dict):
             continue
 
         title = str(thread.get("title") or "").strip()
