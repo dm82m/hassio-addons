@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.27
+
+### Changes
+
+- chore(deps): update dependency streamlit to v1.69.0
+
 ## 0.0.26
 
 ### Changes

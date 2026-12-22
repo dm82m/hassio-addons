@@ -1,6 +1,6 @@
 #!/usr/bin/env bashio
 
-echo "App version: 0.0.26"
+echo "App version: 0.0.27"
 
 export HOME=/root
 
