@@ -16,7 +16,7 @@ jobs:
     strategy:
       matrix:
         # Hier alle deine Add-on-Ordnernamen eintragen!
-        addon: ['mydealz2rss', 'neolink', 'neolink-latest', 'nzb-monkey-go', 'resol-vbus']
+        addon: ['neolink', 'neolink-latest', 'nzb-monkey-go', 'resol-vbus']
     steps:
       - name: ⬇️ Code auschecken
         uses: actions/checkout@v7.0.1

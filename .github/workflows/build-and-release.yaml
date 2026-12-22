@@ -8,7 +8,6 @@ on:
         required: true
         type: choice
         options:
-          - 'mydealz2rss'
           - 'neolink'
           - 'neolink-latest'
           - 'nzb-monkey-go'
