@@ -1,8 +1,30 @@
 import base64
 import os
 import subprocess
+import time
+from collections import deque
 
 import streamlit as st
+
+MAX_LOG_LINES = 20
+MAX_LOG_CHARS = 20_000
+LOG_REFRESH_SECONDS = 0.5
+
+
+def _append_log_line(log_lines, output_line, current_chars):
+    """Keep only a bounded tail of subprocess output for the UI."""
+    if len(output_line) > MAX_LOG_CHARS:
+        log_lines.clear()
+        output_line = output_line[-MAX_LOG_CHARS:]
+        current_chars = 0
+
+    log_lines.append(output_line)
+    current_chars += len(output_line)
+
+    while len(log_lines) > MAX_LOG_LINES or current_chars > MAX_LOG_CHARS:
+        current_chars -= len(log_lines.popleft())
+
+    return current_chars
 
 
 def get_base64_img(path):
@@ -49,7 +71,6 @@ with tab1:
                 # Container für die Live-Ausgabe
                 console_header = st.empty()
                 console_output = st.empty()
-                full_log = ""
 
                 # Subprocess mit Popen starten, um den Stream abzugreifen
                 process = subprocess.Popen(
@@ -60,15 +81,24 @@ with tab1:
                     bufsize=1,
                 )
 
-                # Live-Logging Loop
-                with console_output.code("Initializing..."):
-                    for output_line in iter(process.stdout.readline, ""):
-                        full_log += output_line
-                        # Update das Code-Feld live mit dem bisherigen Log
-                        console_output.code(full_log)
+                # Live-Logging Loop (UI-Updates begrenzen, Stream vollständig leeren)
+                console_output.code("Initializing...")
+                log_lines = deque()
+                log_chars = 0
+                last_render = 0.0
 
-                    process.stdout.close()
-                    return_code = process.wait()
+                for output_line in iter(process.stdout.readline, ""):
+                    log_chars = _append_log_line(log_lines, output_line, log_chars)
+                    now = time.monotonic()
+                    if now - last_render >= LOG_REFRESH_SECONDS:
+                        console_output.code("".join(log_lines))
+                        last_render = now
+
+                process.stdout.close()
+                return_code = process.wait()
+                # Letzte Ausgabe auch anzeigen, wenn seit dem letzten Update
+                # weniger als LOG_REFRESH_SECONDS vergangen sind.
+                console_output.code("".join(log_lines) or "(No output)")
 
                 if return_code == 0:
                     st.success(f"Finished: {line[:50]}...")
