@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.28
+
+### Changes
+
+- reduced amount of logging to reduce log size and improve performance
+
 ## 0.0.27
 
 ### Changes
